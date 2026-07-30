@@ -1,0 +1,258 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    /* Caserne 300 — Noir charbon, Rouge pompier, Jaune casque */
+    --background: 220 14% 10%;
+    --foreground: 0 0% 93%;
+
+    --card: 220 14% 13%;
+    --card-foreground: 0 0% 93%;
+
+    --popover: 220 14% 13%;
+    --popover-foreground: 0 0% 93%;
+
+    --primary: 0 79% 42%;
+    --primary-foreground: 0 0% 98%;
+
+    --secondary: 220 14% 18%;
+    --secondary-foreground: 0 0% 80%;
+
+    --muted: 220 14% 18%;
+    --muted-foreground: 220 5% 55%;
+
+    --accent: 45 96% 48%;
+    --accent-foreground: 220 14% 10%;
+
+    --destructive: 0 84% 60%;
+    --destructive-foreground: 0 0% 98%;
+
+    --border: 220 10% 22%;
+    --input: 220 10% 22%;
+    --ring: 0 79% 42%;
+
+    --radius: 0.5rem;
+
+    /* Custom tokens */
+    --color-red: #b91c1c;
+    --color-red-light: #ef4444;
+    --color-yellow: #f59e0b;
+    --color-surface: hsl(220, 14%, 13%);
+    --color-surface-2: hsl(220, 14%, 16%);
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  body {
+    @apply bg-background text-foreground;
+    font-family: 'Inter', 'Helvetica Neue', sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  h1, h2, h3, h4 {
+    font-family: 'Inter', sans-serif;
+    font-weight: 700;
+  }
+}
+
+/* Scrollbar styling */
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: hsl(220, 14%, 13%); }
+::-webkit-scrollbar-thumb { background: hsl(220, 10%, 30%); border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: hsl(0, 79%, 42%); }
+
+/* Custom sidebar active state */
+.sidebar-item-active {
+  @apply bg-primary/15 text-primary border-l-2 border-primary;
+}
+
+/* Schedule table */
+.schedule-table th {
+  background: #1f2937;
+  color: white;
+  padding: 10px 12px;
+  font-size: 13px;
+  font-weight: 600;
+  text-align: center;
+  border: 1px solid #374151;
+}
+.schedule-table td {
+  border: 1px solid #374151;
+  padding: 8px 10px;
+  vertical-align: top;
+  font-size: 13px;
+}
+.schedule-table .plage-jour td:first-child {
+  background: #451a03;
+  color: #fcd34d;
+  font-weight: 600;
+  white-space: nowrap;
+  width: 110px;
+}
+.schedule-table .plage-nuit td:first-child {
+  background: #1e1b4b;
+  color: #93c5fd;
+  font-weight: 600;
+  white-space: nowrap;
+  width: 110px;
+}
+
+/* Confidence badge colors */
+.badge-bas { @apply bg-amber-900/40 text-amber-400 border border-amber-700/50; }
+.badge-moyen { @apply bg-blue-900/40 text-blue-400 border border-blue-700/50; }
+.badge-eleve { @apply bg-green-900/40 text-green-400 border border-green-700/50; }
+
+/* Login page */
+.login-bg {
+  background: linear-gradient(135deg, #0f1117 0%, #1c1f26 50%, #0f1117 100%);
+  min-height: 100vh;
+}
+
+/* =====================
+   PRINT STYLES — Horaire one-pager
+   ===================== */
+@media print {
+  /* Hide UI chrome completely */
+  body { background: white !important; color: black !important; }
+
+  aside, nav, .no-print,
+  [data-testid="button-generate"],
+  [data-testid="button-publish"],
+  [data-testid="select-periode-horaire"] { display: none !important; }
+
+  /* Full-width layout */
+  main, .print-area {
+    margin: 0 !important;
+    padding: 0 !important;
+    max-width: 100% !important;
+    width: 100% !important;
+  }
+
+  /* Page: landscape, no scaling (taille réelle), tight margins */
+  @page {
+    size: landscape;
+    margin: 8mm 8mm 8mm 8mm;
+  }
+
+  /* Titre avec dates inline — noir sur blanc */
+  h1 { color: black !important; font-size: 13pt !important; margin-bottom: 4pt !important; }
+  h1 span { color: #555 !important; font-size: 11pt !important; }
+  p.no-print { display: none !important; }
+
+  /* Masquer la boîte période/statut */
+  .no-print { display: none !important; }
+
+  /* Chaque semaine tient sur sa propre section */
+  .print-schedule-week {
+    page-break-inside: avoid;
+    break-inside: avoid;
+    margin-bottom: 6pt !important;
+    border: 0.5pt solid #9ca3af !important;
+    border-radius: 0 !important;
+    background: white !important;
+  }
+
+  /* En-têtes de semaine */
+  .print-schedule-week > div:first-child {
+    background: #1f2937 !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+    padding: 3pt 6pt !important;
+  }
+  .print-schedule-week > div:first-child h3 {
+    color: white !important;
+    font-size: 8pt !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  /* Table */
+  .schedule-table {
+    width: 100% !important;
+    font-size: 8pt !important;
+    border-collapse: collapse !important;
+  }
+  .schedule-table th {
+    background: #374151 !important;
+    color: white !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+    font-size: 7.5pt !important;
+    padding: 3pt 4pt !important;
+    border: 0.5pt solid #6b7280 !important;
+  }
+  .schedule-table td {
+    font-size: 7.5pt !important;
+    padding: 3pt 4pt !important;
+    border: 0.5pt solid #d1d5db !important;
+    color: black !important;
+    vertical-align: top !important;
+  }
+
+  /* Plage jour — fond jaune */
+  .schedule-table .plage-jour td:first-child {
+    background: #fef9c3 !important;
+    color: #78350f !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+    font-weight: 700 !important;
+  }
+  /* Plage nuit — fond mauve */
+  .schedule-table .plage-nuit td:first-child {
+    background: #ede9fe !important;
+    color: #3730a3 !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+    font-weight: 700 !important;
+  }
+
+  /* Noms des PR en noir */
+  .schedule-table td .text-white,
+  .schedule-table td span { color: black !important; }
+
+  /* Masquer les badges de confiance à l'impression */
+  .schedule-table td span[class*="text-green"],
+  .schedule-table td span[class*="text-blue"],
+  .schedule-table td span[class*="text-amber"],
+  .schedule-table td span[class*="rounded"],
+  .schedule-table td span[class*="border"] { display: none !important; }
+
+  /* Overflow = visible pour l'impression */
+  .overflow-x-auto { overflow: visible !important; }
+
+  /* Bouton édition inline masqué */
+  button.absolute { display: none !important; }
+
+  /* Texte muted → gris foncé */
+  .text-muted-foreground { color: #6b7280 !important; }
+  .text-white { color: black !important; }
+  .bg-card, .bg-secondary, .bg-secondary\/50 {
+    background: white !important;
+  }
+}
+
+/* ─── Surbrillance du PR connecté (impression + écran) ────────────────────── */
+.highlight-current-pr {
+  background: #fef08a;
+  color: #713f12;
+  padding: 1px 4px;
+  border-radius: 2px;
+  font-weight: 600;
+  font-size: 0.75rem;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+@media print {
+  /* Surbrillance conservée à l'impression */
+  .highlight-current-pr {
+    background: #fef08a !important;
+    color: #713f12 !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+}
