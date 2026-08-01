@@ -2,7 +2,7 @@ import express from "express";
 import serverless from "serverless-http";
 import { storage, initDb } from "../../server/storage";
 import { generateHoraire } from "../../server/scheduler";
-import { sendDisponibiliteEmail, sendRappelEmail, sendHoraireEmail, sendHoraireEmailToUsers, createTransporter } from "../../server/email";
+import { sendDisponibiliteEmail, sendRappelEmail, sendHoraireEmail, sendHoraireEmailToUsers, createTransporter, getEmailRecipients, sendOneEmail } from "../../server/email";
 
 const app = express();
 app.use(express.json());
@@ -153,6 +153,28 @@ app.post("/api/periodes/:id/envoyer-rappel", async (req, res) => {
   catch (e: any) { res.status(500).json({ error: e.message }); }
 });
 
+// Nouveaux endpoints : un courriel à la fois (évite le timeout Netlify)
+app.get("/api/periodes/:id/email-recipients", async (req, res) => {
+  await ensureDb();
+  try {
+    const periodeId = Number(req.params.id);
+    const type = (req.query.type as string) || "horaire";
+    const rawIds = req.query.userIds ? String(req.query.userIds).split(",").map(Number) : undefined;
+    res.json(await getEmailRecipients(periodeId, type as any, rawIds));
+  } catch (e: any) { res.status(500).json({ error: e.message }); }
+});
+
+app.post("/api/periodes/:id/email-send-one", async (req, res) => {
+  await ensureDb();
+  try {
+    const periodeId = Number(req.params.id);
+    const { userId, type } = req.body;
+    if (!userId || !type) return res.status(400).json({ error: "userId et type requis" });
+    const result = await sendOneEmail(periodeId, Number(userId), type);
+    res.json(result);
+  } catch (e: any) { res.status(500).json({ error: e.message }); }
+});
+
 // ─── Disponibilités ───────────────────────────────────────────────────────────
 app.get("/api/periodes/:periodeId/disponibilites", async (req, res) => {
   await ensureDb();
@@ -259,8 +281,8 @@ app.post("/api/periodes/:periodeId/publier", async (req, res) => {
     }
 
     await storage.updatePeriode(periodeId, { statut: "publié" });
-    const result = await sendHoraireEmail(periodeId);
-    res.json({ ok: true, email: result });
+    // Les courriels sont envoyés un par un côté frontend via /email-send-one
+    res.json({ ok: true });
   } catch (e: any) { res.status(500).json({ error: e.message }); }
 });
 

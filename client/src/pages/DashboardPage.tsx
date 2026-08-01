@@ -5,14 +5,14 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { formatDate } from "@/lib/utils";
-import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/lib/auth";
+import EmailSendModal, { EmailType } from "@/components/EmailSendModal";
 
 export default function DashboardPage() {
   const { isAdmin } = useAuth();
   const { toast } = useToast();
-  const [sendingRappel, setSendingRappel] = useState(false);
+  const [emailModal, setEmailModal] = useState<{ periodeId: number; type: EmailType; title: string; targetUserIds?: number[] } | null>(null);
 
   const { data: periodes = [] } = useQuery<any[]>({ queryKey: ["/api/periodes"] });
   const [selectedPeriodeId, setSelectedPeriodeId] = useState<string>("");
@@ -28,22 +28,16 @@ export default function DashboardPage() {
 
   const activePeriode = periodes.find(p => p.id.toString() === activePeriodeId);
 
-  const handleRappel = async () => {
+  const handleRappel = () => {
     if (!activePeriodeId) return;
-    setSendingRappel(true);
-    try {
-      const res = await apiRequest("POST", `/api/periodes/${activePeriodeId}/envoyer-rappel`);
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error);
-      toast({
-        title: "Rappels envoyés",
-        description: `${data.sent} courriel(s) envoyé(s)${data.failed > 0 ? `, ${data.failed} échec(s)` : ""}`,
-      });
-    } catch (e: any) {
-      toast({ title: "Erreur", description: e.message, variant: "destructive" });
-    } finally {
-      setSendingRappel(false);
-    }
+    // Envoyer seulement aux PR sans disponibilités
+    const targetIds = stats?.usersSans?.map((u: any) => Number(u.id)) ?? [];
+    setEmailModal({
+      periodeId: Number(activePeriodeId),
+      type: "rappel",
+      title: "Envoi des rappels de disponibilité",
+      targetUserIds: targetIds.length > 0 ? targetIds : undefined,
+    });
   };
 
   return (
@@ -194,10 +188,9 @@ export default function DashboardPage() {
                     variant="outline"
                     className="border-amber-700 text-amber-400 hover:bg-amber-900/20 text-xs h-7"
                     onClick={handleRappel}
-                    disabled={sendingRappel}
                     data-testid="button-rappel"
                   >
-                    {sendingRappel ? <Loader2 className="w-3 h-3 mr-1 animate-spin" /> : <Send className="w-3 h-3 mr-1" />}
+                    <Send className="w-3 h-3 mr-1" />
                     Envoyer rappel
                   </Button>
                 )}
@@ -220,6 +213,20 @@ export default function DashboardPage() {
             </div>
           </div>
         </>
+      )}
+      {emailModal && (
+        <EmailSendModal
+          open={!!emailModal}
+          onClose={() => setEmailModal(null)}
+          periodeId={emailModal.periodeId}
+          type={emailModal.type}
+          title={emailModal.title}
+          targetUserIds={emailModal.targetUserIds}
+          onDone={(sent, errors) => {
+            if (errors === 0) toast({ title: "Rappels envoyés", description: `${sent} courriel(s) envoyé(s) avec succès` });
+            else toast({ title: "Envoi terminé avec erreurs", description: `${sent} envoyé(s), ${errors} erreur(s)`, variant: "destructive" });
+          }}
+        />
       )}
     </div>
   );

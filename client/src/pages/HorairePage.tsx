@@ -188,7 +188,19 @@ export default function HorairePage() {
     }
   };
 
-  const handlePrint = () => window.print();
+  const handlePrint = () => {
+    // Si admin a sélectionné un PR en évidence, injecter un style print temporaire
+    // pour que ce PR apparaisse en surbrillance jaune à l'impression
+    const prevStyle = document.getElementById("__print-highlight-override__");
+    if (prevStyle) prevStyle.remove();
+    if (highlightUserId) {
+      const style = document.createElement("style");
+      style.id = "__print-highlight-override__";
+      style.innerHTML = `@media print { .highlight-admin-pr { background: #fef08a !important; font-weight: 700 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; } }`;
+      document.head.appendChild(style);
+    }
+    window.print();
+  };
 
   const getUserName = (id: number | null) => {
     if (id == null) return null;
@@ -224,8 +236,8 @@ export default function HorairePage() {
       return <span className="highlight-current-pr">{name}</span>;
     }
     if (isHighlighted) {
-      // PR en évidence : rouge bold
-      return <span style={{ color: "#dc2626", fontWeight: 700, fontSize: 12 }}>{name}</span>;
+      // PR en évidence : rouge bold à l'écran, jaune à l'impression via classe
+      return <span className="highlight-admin-pr" style={{ color: "#dc2626", fontWeight: 700, fontSize: 12 }}>{name}</span>;
     }
     if (cellHasBlue) {
       // Fond bleu (dispo ou assigné) — tous les autres noms en noir pour lisibilité
@@ -256,7 +268,7 @@ export default function HorairePage() {
       <div className="flex items-start justify-between gap-4">
         <div>
           <h1 className="text-2xl font-black text-white">
-            Horaire
+            Horaire PR
             {activePeriode && (
               <span className="text-lg font-normal text-muted-foreground ml-3">
                 {formatDate(activePeriode.dateDebut)} — {formatDate(activePeriode.dateFin)}

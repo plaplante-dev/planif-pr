@@ -31,6 +31,7 @@ export async function initDb() {
     await sql`ALTER TABLE assignations ALTER COLUMN user_id_2 DROP NOT NULL`;
     await sql`CREATE TABLE IF NOT EXISTS parametres (cle TEXT PRIMARY KEY, valeur TEXT NOT NULL)`;
     await sql`INSERT INTO parametres (cle, valeur) VALUES ('seuil_equite_plages_restantes', '5') ON CONFLICT (cle) DO NOTHING`;
+    await sql`ALTER TABLE periodes ADD COLUMN IF NOT EXISTS date_limite_dispo TEXT NOT NULL DEFAULT ''`;
   } catch (_e) {
     // Migrations may fail if columns already exist or in dev mode — safe to ignore
   }

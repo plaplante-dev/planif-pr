@@ -2,11 +2,13 @@
 // En production Netlify, les routes sont dans netlify/functions/api.ts
 import type { Express } from "express";
 import { Server } from "http";
-import { storage } from "./storage";
+import { storage, initDb } from "./storage";
 import { generateHoraire } from "./scheduler";
-import { sendDisponibiliteEmail, sendRappelEmail, sendHoraireEmail, sendHoraireEmailToUsers, createTransporter } from "./email";
+import { sendDisponibiliteEmail, sendRappelEmail, sendHoraireEmail, sendHoraireEmailToUsers, createTransporter, getEmailRecipients, sendOneEmail } from "./email";
 
 export function registerRoutes(httpServer: Server, app: Express) {
+  // Exécuter les migrations BD au démarrage (mode dév local)
+  initDb().catch(e => console.error("[initDb]", e));
   // ─── Auth ──────────────────────────────────────────────────────────────────
   app.post("/api/auth/login", async (req, res) => {
     const { email, motDePasse } = req.body;
@@ -112,10 +114,8 @@ export function registerRoutes(httpServer: Server, app: Express) {
   app.post("/api/periodes/:id/envoyer-rappel", async (req, res) => {
     try {
       const periodeId = Number(req.params.id);
-      // S'assurer que les IDs sont bien des numbers (pas des strings)
       const rawIds = req.body && Array.isArray(req.body.userIds) ? req.body.userIds : undefined;
       const userIds: number[] | undefined = rawIds ? rawIds.map((id: any) => Number(id)) : undefined;
-      // Pour les périodes publiées, re-envoyer l'horaire (avec PDF joint) aux userIds sélectionnés
       const periode = await storage.getPeriodeById(periodeId);
       if (periode?.statut === "publié" && userIds) {
         res.json(await sendHoraireEmailToUsers(periodeId, userIds));
@@ -124,6 +124,26 @@ export function registerRoutes(httpServer: Server, app: Express) {
       }
     }
     catch (e: any) { res.status(500).json({ error: e.message }); }
+  });
+
+  // Nouveaux endpoints : un courriel à la fois (évite le timeout Netlify)
+  app.get("/api/periodes/:id/email-recipients", async (req, res) => {
+    try {
+      const periodeId = Number(req.params.id);
+      const type = (req.query.type as string) || "horaire";
+      const rawIds = req.query.userIds ? String(req.query.userIds).split(",").map(Number) : undefined;
+      res.json(await getEmailRecipients(periodeId, type as any, rawIds));
+    } catch (e: any) { res.status(500).json({ error: e.message }); }
+  });
+
+  app.post("/api/periodes/:id/email-send-one", async (req, res) => {
+    try {
+      const periodeId = Number(req.params.id);
+      const { userId, type } = req.body;
+      if (!userId || !type) return res.status(400).json({ error: "userId et type requis" });
+      const result = await sendOneEmail(periodeId, Number(userId), type);
+      res.json(result);
+    } catch (e: any) { res.status(500).json({ error: e.message }); }
   });
 
   app.get("/api/periodes/:periodeId/disponibilites", async (req, res) => {
@@ -228,8 +248,8 @@ export function registerRoutes(httpServer: Server, app: Express) {
       }
 
       await storage.updatePeriode(periodeId, { statut: "publié" });
-      const result = await sendHoraireEmail(periodeId);
-      res.json({ ok: true, email: result });
+      // Les courriels sont envoyés un par un côté frontend via /email-send-one
+      res.json({ ok: true });
     } catch (e: any) { res.status(500).json({ error: e.message }); }
   });
 

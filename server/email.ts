@@ -4,6 +4,104 @@ import { storage } from "./storage";
 // Adresses de test à ignorer (pas d'envoi réel)
 const isFakeEmail = (email: string) => email.toLowerCase().endsWith("@fake.com");
 
+export type EmailRecipient = {
+  userId: number;
+  nom: string;
+  email: string;
+  isFake: boolean;
+};
+
+export type SendOneResult = {
+  userId: number;
+  status: "sent" | "error" | "skipped";
+  detail?: string;
+};
+
+// Retourne la liste des PR destinataires pour une période + type d'envoi
+export async function getEmailRecipients(
+  periodeId: number,
+  type: "disponibilite" | "rappel" | "horaire",
+  targetUserIds?: number[]
+): Promise<EmailRecipient[]> {
+  let users = (await storage.getAllUsers()).filter(u => u.statut === "actif" && u.role === "pr");
+  if (targetUserIds && targetUserIds.length > 0) {
+    users = users.filter(u => targetUserIds.includes(u.id));
+  }
+  return users.map(u => ({ userId: u.id, nom: u.nom, email: u.email, isFake: isFakeEmail(u.email) }));
+}
+
+// Envoie un seul courriel à un PR pour une période + type d'envoi
+export async function sendOneEmail(
+  periodeId: number,
+  userId: number,
+  type: "disponibilite" | "rappel" | "horaire"
+): Promise<SendOneResult> {
+  const user = (await storage.getAllUsers()).find(u => u.id === userId);
+  if (!user) return { userId, status: "error", detail: "Utilisateur introuvable" };
+
+  if (isFakeEmail(user.email)) {
+    return { userId, status: "skipped", detail: "Adresse courriel fictive (@fake.com) — ignoré" };
+  }
+
+  const periode = await storage.getPeriodeById(periodeId);
+  if (!periode) return { userId, status: "error", detail: "Période introuvable" };
+
+  const smtpCfg = await storage.getSmtpConfig();
+  const transporter = await createTransporter();
+  const allUsers = await storage.getAllUsers();
+
+  let subject = "";
+  let html = "";
+  let text: string | undefined;
+  let attachments: any[] = [];
+
+  try {
+    const dateLimite = formatDateLong(periode.dateLimiteDispo || "");
+    if (type === "disponibilite") {
+      const template = await storage.getEmailTemplate("saisie");
+      if (!template) return { userId, status: "error", detail: "Template courriel introuvable" };
+      const dateDebut = formatDate(periode.dateDebut);
+      const dateFin = formatDate(periode.dateFin);
+      subject = `Disponibilités PR période ${dateDebut} - ${dateFin}`;
+      text = template.contenu
+        .replace(/{dateDebut}/g, dateDebut)
+        .replace(/{dateFin}/g, dateFin)
+        .replace(/{DateLimiteDispo}/g, dateLimite);
+      html = `<pre style="font-family: sans-serif; white-space: pre-wrap;">${text}</pre>`;
+    } else if (type === "rappel") {
+      const template = await storage.getEmailTemplate("rappel");
+      if (!template) return { userId, status: "error", detail: "Template rappel introuvable" };
+      const dateDebut = formatDate(periode.dateDebut);
+      const dateFin = formatDate(periode.dateFin);
+      subject = `Rappel disponibilités PR période ${dateDebut} - ${dateFin}`;
+      text = template.contenu
+        .replace(/{dateDebut}/g, dateDebut)
+        .replace(/{dateFin}/g, dateFin)
+        .replace(/{DateLimiteDispo}/g, dateLimite);
+      html = `<pre style="font-family: sans-serif; white-space: pre-wrap;">${text}</pre>`;
+    } else if (type === "horaire") {
+      const assignationsList = await storage.getAssignationsByPeriode(periodeId);
+      const dateDebut = formatDate(periode.dateDebut);
+      const dateFin = formatDate(periode.dateFin);
+      subject = `Horaire PR période ${dateDebut} - ${dateFin}`;
+      html = buildHoraireHtml(periode, assignationsList, allUsers, userId);
+      const htmlAttachment = buildHoraireHtmlPrint(periode, assignationsList, allUsers, userId);
+      attachments = [{ filename: `horaire-pr-${periode.dateDebut}-${periode.dateFin}.html`, content: htmlAttachment, contentType: "text/html; charset=utf-8" }];
+    }
+
+    if (!transporter) {
+      console.log(`[EMAIL SIMULÉ] À: ${user.email} | Sujet: ${subject}`);
+      return { userId, status: "sent", detail: "Simulé (SMTP non configuré)" };
+    }
+
+    const fromAddr = `"${smtpCfg?.fromName || "Caserne 300"}" <${smtpCfg?.fromEmail || smtpCfg?.user}>`;
+    await transporter.sendMail({ from: fromAddr, to: user.email, subject, html, text, attachments });
+    return { userId, status: "sent" };
+  } catch (err: any) {
+    return { userId, status: "error", detail: err.message };
+  }
+}
+
 export async function createTransporter() {
   const config = await storage.getSmtpConfig();
   if (!config || !config.host || !config.user) return null;
@@ -18,6 +116,16 @@ export async function createTransporter() {
 export function formatDate(dateStr: string): string {
   const [year, month, day] = dateStr.split("-");
   return `${day}/${month}/${year}`;
+}
+
+// Formate une date en "Vendredi 3 juillet" (pour le token DateLimiteDispo)
+export function formatDateLong(dateStr: string): string {
+  if (!dateStr) return "";
+  const [year, month, day] = dateStr.split("-").map(Number);
+  const date = new Date(year, month - 1, day);
+  const jours = ["Dimanche", "Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi"];
+  const mois = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
+  return `${jours[date.getDay()]} ${date.getDate()} ${mois[date.getMonth()]}`;
 }
 
 export async function sendDisponibiliteEmail(periodeId: number): Promise<{ sent: number; failed: number; errors: string[] }> {

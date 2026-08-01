@@ -26,6 +26,7 @@ export const periodes = pgTable("periodes", {
   id: serial("id").primaryKey(),
   dateDebut: text("date_debut").notNull(), // ISO date string YYYY-MM-DD
   dateFin: text("date_fin").notNull(),
+  dateLimiteDispo: text("date_limite_dispo").default(""), // date limite saisie dispos (optionnel)
   statut: text("statut").notNull().default("brouillon"), // brouillon | publié
   createdAt: text("created_at").notNull().default(""),
 });

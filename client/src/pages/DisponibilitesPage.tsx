@@ -89,7 +89,11 @@ export default function DisponibilitesPage() {
         `/api/periodes/${activePeriodeId}/disponibilites/${viewUserId}`,
         { disponibilites }
       );
-      if (!res.ok) throw new Error("Erreur lors de la sauvegarde");
+      if (!res.ok) {
+        let msg = "Erreur lors de la sauvegarde";
+        try { const d = await res.json(); if (d.error) msg = d.error; } catch {}
+        throw new Error(msg);
+      }
       queryClient.invalidateQueries({
         queryKey: [`/api/periodes/${activePeriodeId}/disponibilites/${viewUserId}`]
       });

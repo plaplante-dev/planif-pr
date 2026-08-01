@@ -125,7 +125,7 @@ export default function CourrielsPage() {
             </div>
             <div className="space-y-1.5">
               <Label>Contenu du courriel</Label>
-              <p className="text-xs text-muted-foreground">Variables disponibles: <code className="bg-secondary px-1 rounded">{"{dateDebut}"}</code> et <code className="bg-secondary px-1 rounded">{"{dateFin}"}</code></p>
+              <p className="text-xs text-muted-foreground">Variables disponibles: <code className="bg-secondary px-1 rounded">{"{dateDebut}"}</code>, <code className="bg-secondary px-1 rounded">{"{dateFin}"}</code> et <code className="bg-secondary px-1 rounded">{"{DateLimiteDispo}"}</code> <span className="italic">(ex: Vendredi 3 juillet)</span></p>
               <Textarea
                 value={saisieContent}
                 onChange={e => setSaisieContent(e.target.value)}
@@ -159,7 +159,7 @@ export default function CourrielsPage() {
             </div>
             <div className="space-y-1.5">
               <Label>Contenu du courriel</Label>
-              <p className="text-xs text-muted-foreground">Variables disponibles: <code className="bg-secondary px-1 rounded">{"{dateDebut}"}</code> et <code className="bg-secondary px-1 rounded">{"{dateFin}"}</code></p>
+              <p className="text-xs text-muted-foreground">Variables disponibles: <code className="bg-secondary px-1 rounded">{"{dateDebut}"}</code>, <code className="bg-secondary px-1 rounded">{"{dateFin}"}</code> et <code className="bg-secondary px-1 rounded">{"{DateLimiteDispo}"}</code> <span className="italic">(ex: Vendredi 3 juillet)</span></p>
               <Textarea
                 value={rappelContent}
                 onChange={e => setRappelContent(e.target.value)}

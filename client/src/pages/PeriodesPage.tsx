@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import {
   Plus, Edit2, Trash2, Loader2, Calendar, Mail, AlertCircle, X, Save, Printer, Send, RefreshCw
 } from "lucide-react";
+import EmailSendModal, { type EmailType } from "@/components/EmailSendModal";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -14,7 +15,7 @@ import { useToast } from "@/hooks/use-toast";
 import { formatDate, getDatesInRange, getWeeks, getDayOfWeek } from "@/lib/utils";
 import type { Periode } from "@shared/schema";
 
-const EMPTY_FORM = { dateDebut: "", dateFin: "" };
+const EMPTY_FORM = { dateDebut: "", dateFin: "", dateLimiteDispo: "" };
 
 export default function PeriodesPage() {
   const { toast } = useToast();
@@ -23,15 +24,20 @@ export default function PeriodesPage() {
   const [form, setForm] = useState(EMPTY_FORM);
   const [saving, setSaving] = useState(false);
   const [deleteConfirm, setDeleteConfirm] = useState<number | null>(null);
-  const [sending, setSending] = useState<Record<number, boolean>>({});
   const [printingSignatures, setPrintingSignatures] = useState<Record<number, boolean>>({});
-  const [publishing, setPublishing] = useState<Record<number, boolean>>({});
   const [publishConfirmId, setPublishConfirmId] = useState<number | null>(null);
 
-  // Ré-envoi horaire
+  // Modal d'envoi courriel universel
+  const [emailModal, setEmailModal] = useState<{
+    periodeId: number;
+    type: EmailType;
+    title: string;
+    targetUserIds?: number[];
+  } | null>(null);
+
+  // Ré-envoi : sélection des PR
   const [reenvoyerPeriode, setReenvoyerPeriode] = useState<Periode | null>(null);
   const [reenvoyerUsers, setReenvoyerUsers] = useState<number[]>([]);
-  const [reenvoyerSending, setReenvoyerSending] = useState(false);
 
   const { data: periodes = [], isLoading } = useQuery<Periode[]>({ queryKey: ["/api/periodes"] });
   const { data: users = [] } = useQuery<any[]>({ queryKey: ["/api/users"] });
@@ -39,48 +45,44 @@ export default function PeriodesPage() {
   const sorted = [...periodes].sort((a, b) => b.dateDebut.localeCompare(a.dateDebut));
 
   const openAdd = () => { setEditPeriode(null); setForm(EMPTY_FORM); setDialogOpen(true); };
-  const openEdit = (p: Periode) => { setEditPeriode(p); setForm({ dateDebut: p.dateDebut, dateFin: p.dateFin }); setDialogOpen(true); };
+  const openEdit = (p: Periode) => { setEditPeriode(p); setForm({ dateDebut: p.dateDebut, dateFin: p.dateFin, dateLimiteDispo: p.dateLimiteDispo || "" }); setDialogOpen(true); };
 
   const handlePublish = async (periodeId: number) => {
     setPublishConfirmId(null);
-    setPublishing(s => ({ ...s, [periodeId]: true }));
     try {
       const res = await apiRequest("POST", `/api/periodes/${periodeId}/publier`);
       const data = await res.json();
       if (!res.ok) throw new Error(data.error);
       queryClient.invalidateQueries({ queryKey: ["/api/periodes"] });
-      toast({ title: "Période publiée", description: `Horaire envoyé à ${data.email?.sent || 0} PR` });
+      // Ouvrir le modal d'envoi courriel après publication
+      setEmailModal({
+        periodeId,
+        type: "horaire",
+        title: "Envoi de l'horaire aux PR",
+      });
     } catch (e: any) {
       toast({ title: "Erreur", description: e.message, variant: "destructive" });
-    } finally {
-      setPublishing(s => ({ ...s, [periodeId]: false }));
     }
   };
 
   const openReeenvoi = (p: Periode) => {
     setReenvoyerPeriode(p);
-    setReenvoyerUsers(activePRs.map((u: any) => u.id)); // tous sélectionnés par défaut
+    setReenvoyerUsers(activePRs.map((u: any) => u.id));
   };
   const toggleUser = (id: number) => {
     setReenvoyerUsers(prev => prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]);
   };
-
-  const handleReenvoyer = async () => {
+  const handleConfirmReeenvoi = () => {
     if (!reenvoyerPeriode || reenvoyerUsers.length === 0) return;
-    setReenvoyerSending(true);
-    try {
-      const res = await apiRequest("POST", `/api/periodes/${reenvoyerPeriode.id}/envoyer-rappel`, { userIds: reenvoyerUsers });
-      const text = await res.text();
-      let data: any;
-      try { data = JSON.parse(text); } catch { throw new Error("Réponse invalide du serveur."); }
-      if (!res.ok) throw new Error(data.error);
-      toast({ title: "Ré-envoi effectué", description: `${data.sent} courriel(s) envoyé(s)` });
-      setReenvoyerPeriode(null);
-    } catch (e: any) {
-      toast({ title: "Erreur", description: e.message, variant: "destructive" });
-    } finally {
-      setReenvoyerSending(false);
-    }
+    const periode = reenvoyerPeriode;
+    const userIds = [...reenvoyerUsers];
+    setReenvoyerPeriode(null);
+    setEmailModal({
+      periodeId: periode.id,
+      type: periode.statut === "publié" ? "horaire" : "rappel",
+      title: "Ré-envoi de l'horaire",
+      targetUserIds: userIds,
+    });
   };
 
   const handleSave = async () => {
@@ -117,16 +119,8 @@ export default function PeriodesPage() {
     }
   };
 
-  const handleSendEmail = async (id: number) => {
-    setSending(s => ({ ...s, [id]: true }));
-    try {
-      const res = await apiRequest("POST", `/api/periodes/${id}/envoyer-email`);
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error);
-      toast({ title: "Courriels envoyés", description: `${data.sent} courriel(s) envoyé(s) aux PR actifs` });
-    } catch (e: any) {
-      toast({ title: "Erreur envoi courriel", description: e.message, variant: "destructive" });
-    } finally { setSending(s => ({ ...s, [id]: false })); }
+  const handleSendEmail = (id: number) => {
+    setEmailModal({ periodeId: id, type: "disponibilite", title: "Envoi des courriels de disponibilité" });
   };
 
   const handlePrintSignatures = async (p: Periode) => {
@@ -393,20 +387,18 @@ export default function PeriodesPage() {
                     variant="outline" size="sm"
                     className="border-blue-700/50 text-blue-400 hover:bg-blue-900/20 gap-1.5 text-xs"
                     onClick={() => handleSendEmail(p.id)}
-                    disabled={sending[p.id]}
                     data-testid={`button-send-email-${p.id}`}
                   >
-                    {sending[p.id] ? <Loader2 className="w-3 h-3 animate-spin" /> : <Mail className="w-3 h-3" />}
+                    <Mail className="w-3 h-3" />
                     Envoyer invitation
                   </Button>
                   <Button
                     size="sm"
                     className="bg-green-700 hover:bg-green-600 text-white gap-1.5 text-xs"
                     onClick={() => setPublishConfirmId(p.id)}
-                    disabled={!!publishing[p.id]}
                     data-testid={`button-publish-${p.id}`}
                   >
-                    {publishing[p.id] ? <Loader2 className="w-3 h-3 animate-spin" /> : <Send className="w-3 h-3" />}
+                    <Send className="w-3 h-3" />
                     Publier & Envoyer
                   </Button>
                 </>
@@ -438,6 +430,13 @@ export default function PeriodesPage() {
               <Label>Date de fin *</Label>
               <Input type="date" value={form.dateFin} onChange={e => setForm(f => ({ ...f, dateFin: e.target.value }))}
                 className="bg-secondary border-border" data-testid="input-date-fin" />
+            </div>
+          </div>
+          <div className="py-1">
+            <div className="space-y-1.5">
+              <Label className="text-muted-foreground text-xs">Date limite pour saisie des disponibilités <span className="italic">(optionnel)</span></Label>
+              <Input type="date" value={form.dateLimiteDispo} onChange={e => setForm(f => ({ ...f, dateLimiteDispo: e.target.value }))}
+                className="bg-secondary border-border" data-testid="input-date-limite-dispo" />
             </div>
           </div>
           <DialogFooter className="gap-2">
@@ -494,12 +493,12 @@ export default function PeriodesPage() {
               <X className="w-4 h-4 mr-1" /> Annuler
             </Button>
             <Button
-              onClick={handleReenvoyer}
-              disabled={reenvoyerSending || reenvoyerUsers.length === 0}
+              onClick={handleConfirmReeenvoi}
+              disabled={reenvoyerUsers.length === 0}
               className="bg-orange-700 hover:bg-orange-600 text-white gap-2"
               data-testid="button-confirm-reenvoyer"
             >
-              {reenvoyerSending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
+              <Send className="w-4 h-4" />
               Envoyer à {reenvoyerUsers.length} PR
             </Button>
           </DialogFooter>
@@ -546,6 +545,22 @@ export default function PeriodesPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* Modal d'envoi courriel universel */}
+      {emailModal && (
+        <EmailSendModal
+          open={!!emailModal}
+          onClose={() => setEmailModal(null)}
+          periodeId={emailModal.periodeId}
+          type={emailModal.type}
+          title={emailModal.title}
+          targetUserIds={emailModal.targetUserIds}
+          onDone={(sent, errors) => {
+            if (errors === 0) toast({ title: "Envoi terminé", description: `${sent} courriel(s) envoyé(s) avec succès` });
+            else toast({ title: "Envoi terminé avec erreurs", description: `${sent} envoyé(s), ${errors} erreur(s)`, variant: "destructive" });
+          }}
+        />
+      )}
     </div>
   );
 }
