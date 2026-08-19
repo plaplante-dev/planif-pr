@@ -139,8 +139,8 @@
   }
 
   /* Titre avec dates inline — noir sur blanc */
-  h1 { color: black !important; font-size: 13pt !important; margin-bottom: 4pt !important; }
-  h1 span { color: #555 !important; font-size: 11pt !important; }
+  h1 { color: black !important; font-size: 15pt !important; margin-bottom: 4pt !important; }
+  h1 span { color: #555 !important; font-size: 13pt !important; font-weight: 600 !important; }
   p.no-print { display: none !important; }
 
   /* Masquer la boîte période/statut */
@@ -181,9 +181,14 @@
     color: white !important;
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
-    font-size: 7.5pt !important;
+    font-size: 9pt !important;
     padding: 3pt 4pt !important;
     border: 0.5pt solid #6b7280 !important;
+  }
+  .schedule-table th .th-day {
+    font-size: 11pt !important;
+    font-weight: 700 !important;
+    display: block;
   }
   .schedule-table td {
     font-size: 7.5pt !important;

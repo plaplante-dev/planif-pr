@@ -418,8 +418,8 @@ export default function HorairePage() {
                     const dow = getDayOfWeek(date);
                     return (
                       <th key={date}>
-                        <div>{DAY_NAMES_FR[dow]}</div>
-                        <div style={{ fontSize: 11, fontWeight: 400, opacity: 0.7 }}>{date.substring(5)}</div>
+                        <div className="th-day" style={{ fontSize: 14, fontWeight: 700 }}>{DAY_NAMES_FR[dow]}</div>
+                        <div style={{ fontSize: 13, fontWeight: 600, opacity: 0.9 }}>{date.substring(5)}</div>
                       </th>
                     );
                   })}

@@ -334,14 +334,14 @@ function buildHoraireHtml(periode: any, assignationsList: any[], allUsers: any[]
     .highlight{background:#fef08a;font-weight:700;-webkit-print-color-adjust:exact;print-color-adjust:exact;}
   </style></head><body>
   <h1>🚒 Caserne 300 — Horaire des Premiers Répondants</h1>
-  <p><strong>Période:</strong> ${formatDate(periode.dateDebut)} au ${formatDate(periode.dateFin)}</p>`;
+  <p style="font-size:15px;font-weight:600;"><strong>Période:</strong> ${formatDate(periode.dateDebut)} au ${formatDate(periode.dateFin)}</p>`;
 
   for (let wi = 0; wi < weeks.length; wi++) {
     const w = weeks[wi];
     html += `<h2>Semaine ${wi + 1}</h2><table><thead><tr><th>Plage</th>`;
     for (const date of w) {
       const dayIdx = parseDateLocal(date).getDay();
-      html += `<th>${days[dayIdx]}<br/><small>${date.substring(5)}</small></th>`;
+      html += `<th><span style="font-size:15px;font-weight:700">${days[dayIdx]}</span><br/><span style="font-weight:600;font-size:13px">${date.substring(5)}</span></th>`;
     }
     html += `</tr></thead><tbody>`;
     for (const plage of ["jour", "nuit"]) {
@@ -393,14 +393,14 @@ function buildHoraireHtmlPrint(periode: any, assignationsList: any[], allUsers: 
 </style>
 </head><body>
 <h1>🚒 Caserne 300 — Horaire des Premiers Répondants</h1>
-<p style="text-align:center;color:#6b7280;font-size:9pt;margin-bottom:16px;">Période : ${fmtD(periode.dateDebut)} au ${fmtD(periode.dateFin)}</p>`;
+<p style="text-align:center;color:#374151;font-size:11pt;font-weight:600;margin-bottom:16px;">Période : ${fmtD(periode.dateDebut)} au ${fmtD(periode.dateFin)}</p>`;
 
   for (let wi = 0; wi < weeks.length; wi++) {
     const w = weeks[wi];
     html += `<h2>Semaine ${wi + 1}</h2><table><thead><tr><th style="width:90px">Plage</th>`;
     for (const date of w) {
       const dayIdx = parseDateLocal(date).getDay();
-      html += `<th>${days[dayIdx]}<br/><span style="font-weight:400;font-size:8pt">${date.substring(5)}</span></th>`;
+      html += `<th><span style="font-size:12pt;font-weight:700">${days[dayIdx]}</span><br/><span style="font-weight:600;font-size:10pt">${date.substring(5)}</span></th>`;
     }
     html += `</tr></thead><tbody>`;
     for (const plage of ["jour", "nuit"]) {
